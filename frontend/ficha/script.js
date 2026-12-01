@@ -36,6 +36,15 @@ function escaparHTML(valor) {
     });
 }
 
+function formatarNomeExibicao(nome) {
+    return String(nome || "").trim().split(/\s+/).map((palavra, indice) => {
+        if (indice < 2 && palavra) {
+            return palavra.charAt(0).toLocaleUpperCase("pt-BR") + palavra.slice(1);
+        }
+
+        return palavra;
+    }).join(" ");
+}
 
 // ==========================================
 // ELEMENTOS DO HTML
@@ -71,7 +80,7 @@ function criarBotoesTreino() {
         botao.type = "button";
         botao.className = "botao-treino";
         botao.dataset.treino = String(index);
-        botao.textContent = treino.nome;
+        botao.textContent = formatarNomeExibicao(treino.nome);
 
         botao.addEventListener("click", function () {
             treinoSelecionado = String(index);
@@ -173,50 +182,6 @@ async function buscarUltimoTreino(exercicioId) {
 
 
 // ==========================================
-// BUSCAR HISTÓRICO PELO ID DO EXERCÍCIO
-// ==========================================
-
-async function buscarHistorico(exercicioId) {
-
-    try {
-
-        const resposta = await fetch(
-            `${API_URL}/me/exercicios/${exercicioId}/historico`,
-            {
-                method: "GET",
-                credentials: "include"
-            }
-        );
-
-        if (!resposta.ok) {
-            throw new Error(`Erro HTTP: ${resposta.status}`);
-        }
-
-        const dados = await resposta.json();
-
-        if (!dados.sucesso) {
-            throw new Error(
-                dados.mensagem || "Erro ao buscar histórico."
-            );
-        }
-
-        return dados;
-
-    } catch (erro) {
-
-        console.error("Erro ao buscar histórico:", erro);
-
-        return {
-            sucesso: false,
-            sessoes: []
-        };
-
-    }
-
-}
-
-
-// ==========================================
 // MOSTRAR LISTA DE EXERCÍCIOS
 // ==========================================
 
@@ -238,7 +203,7 @@ async function mostrarListaExercicios() {
 
 
     tituloTreino.textContent =
-        treino.nome;
+        formatarNomeExibicao(treino.nome);
 
 
     descricaoTreino.textContent =
@@ -400,7 +365,7 @@ async function mostrarListaExercicios() {
             info.classList.add("info-item");
 
             const nome = document.createElement("strong");
-            nome.textContent = exercicio.nome;
+            nome.textContent = formatarNomeExibicao(exercicio.nome);
 
             const detalhes = document.createElement("span");
             detalhes.textContent =
@@ -477,7 +442,7 @@ async function abrirExercicio(index) {
     // ======================================
 
     tituloTreino.textContent =
-        exercicio.nome;
+        formatarNomeExibicao(exercicio.nome);
 
 
     descricaoTreino.textContent =
@@ -500,10 +465,7 @@ async function abrirExercicio(index) {
     // BUSCAR NO MYSQL
     // ======================================
 
-    const [dados, historico] = await Promise.all([
-        buscarUltimoTreino(exercicio.id),
-        buscarHistorico(exercicio.id)
-    ]);
+   const dados = await buscarUltimoTreino(exercicio.id);
 
 
     ultimoTreinoAtual =
@@ -513,90 +475,10 @@ async function abrirExercicio(index) {
     mostrarExercicio(
         exercicio,
         index,
-        dados,
-        historico
+        dados
     );
 
 }
-
-
-
-function montarHistoricoHTML(exercicio, historico) {
-
-    if (
-        !historico ||
-        !historico.sucesso ||
-        !historico.sessoes ||
-        historico.sessoes.length === 0
-    ) {
-        return `
-            <div class="historico-exercicios">
-                <h3>📚 Histórico de treinos</h3>
-                <p class="sem-dados">
-                    Nenhum registro anterior encontrado.
-                </p>
-            </div>
-        `;
-    }
-
-    let html = `
-        <div class="historico-exercicios">
-            <h3>📚 Histórico de treinos</h3>
-    `;
-
-    historico.sessoes.forEach((sessao, indice) => {
-
-        html += `
-            <div class="sessao-historico">
-                <div class="data-historico">
-                    📅 ${escaparHTML(formatarData(sessao.data_treino))}
-                </div>
-        `;
-
-        if (exercicio.tipo === "cardio") {
-
-            const serie = sessao.series?.[0];
-
-            if (serie) {
-                html += `
-                    <div class="linha-ultimo">
-                        <span>Cardio</span>
-                        <strong>
-                            ${escaparHTML(serie.valor_tempo)} minutos
-                        </strong>
-                    </div>
-                `;
-            }
-
-        } else {
-
-            (sessao.series || []).forEach((serie, i) => {
-
-                html += `
-                    <div class="linha-ultimo">
-                        <span>Série ${i + 1}</span>
-                        <strong>
-                            ${exercicio.tipo === "tempo"
-                        ? `${escaparHTML(serie.valor_tempo)} segundos`
-                        : `${escaparHTML(serie.carga)} kg × ${escaparHTML(serie.repeticoes)} reps`
-                    }
-                        </strong>
-                    </div>
-                `;
-
-            });
-
-        }
-
-        html += `</div>`;
-
-    });
-
-    html += `</div>`;
-
-    return html;
-}
-
 
 
 // ==========================================
@@ -607,11 +489,10 @@ function mostrarExercicio(
     exercicio,
     index,
     dados,
-    historico
 ) {
 
     tituloTreino.textContent =
-        exercicio.nome;
+        formatarNomeExibicao(exercicio.nome);
 
 
     descricaoTreino.textContent =
@@ -818,16 +699,6 @@ function mostrarExercicio(
         </div>
 
     `;
-
-
-    // ======================================
-    // HISTÓRICO DE TREINOS
-    // ======================================
-
-    html += montarHistoricoHTML(
-        exercicio,
-        historico
-    );
 
 
     // ======================================
