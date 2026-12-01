@@ -1551,36 +1551,3 @@ botaoTemaFicha.addEventListener("click", function () {
 
     atualizarBotaoTema();
 });
-
-// SAIR DA CONTA
-const botaoSairFicha = document.getElementById("btnSairFicha");
-
-botaoSairFicha.addEventListener("click", async function () {
-    if (!confirm("Deseja realmente sair da sua conta?")) {
-        return;
-    }
-
-    botaoSairFicha.disabled = true;
-    botaoSairFicha.textContent = "Saindo...";
-
-    try {
-        const resposta = await fetch(`${API_URL}/auth/logout`, {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "X-CSRF-Token": csrfToken
-            }
-        });
-
-        if (!resposta.ok) {
-            throw new Error("Não foi possível encerrar a sessão.");
-        }
-
-        window.location.replace("../login/");
-
-    } catch (erro) {
-        alert(erro.message);
-        botaoSairFicha.disabled = false;
-        botaoSairFicha.textContent = "Sair";
-    }
-});
