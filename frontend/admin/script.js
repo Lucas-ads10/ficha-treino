@@ -524,8 +524,109 @@ function atualizarPainel() {
 
 }
 
-function mostrarPagamentos() {
 
+
+async function registrarPagamento(usuario) {
+    const valorInformado = prompt(
+        `Valor recebido de ${usuario.nome}:`,
+        Number(usuario.mensalidade).toFixed(2).replace(".", ",")
+    );
+
+    if (valorInformado === null) return;
+
+    const textoValor = valorInformado.trim().replace(/\s/g, "");
+
+    const valorNormalizado = textoValor.includes(",")
+        ? textoValor.replace(/\./g, "").replace(",", ".")
+        : /^\d{1,3}(\.\d{3})+$/.test(textoValor)
+            ? textoValor.replace(/\./g, "")
+            : textoValor;
+
+    const valor = Number(valorNormalizado);
+
+    if (!Number.isFinite(valor) || valor <= 0 || valor > 100000) {
+        alert("Informe um valor válido.");
+        return;
+    }
+
+    const hoje = new Date();
+    const dataHoje = [
+        hoje.getFullYear(),
+        String(hoje.getMonth() + 1).padStart(2, "0"),
+        String(hoje.getDate()).padStart(2, "0")
+    ].join("-");
+
+    const dataPadrao = dataHoje.split("-").reverse().join("/");
+
+    const dataInformada = prompt(
+        "Data do pagamento (DD/MM/AAAA):",
+        dataPadrao
+    );
+
+    if (dataInformada === null) return;
+
+    const partesData = dataInformada.trim().split("/");
+
+    if (partesData.length !== 3) {
+        alert("Informe a data no formato DD/MM/AAAA.");
+        return;
+    }
+
+    const [dia, mes, ano] = partesData;
+
+    const dataPagamento =
+        `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
+
+    const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(dataPagamento) &&
+        (() => {
+            const data = new Date(`${dataPagamento}T12:00:00`);
+            return (
+                data.getFullYear() === Number(ano) &&
+                data.getMonth() + 1 === Number(mes) &&
+                data.getDate() === Number(dia)
+            );
+        })();
+
+    if (!dataValida) {
+        alert("Informe uma data válida.");
+        return;
+    }
+
+    const forma = prompt(
+        "Forma de pagamento:\nPIX, Dinheiro, Cartão ou outra forma."
+    );
+
+    if (forma === null) return;
+
+    try {
+        await requisicaoAdmin(
+            `/alunos/${usuario.id}/pagamentos`,
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    valor,
+                    dataPagamento,
+                    forma: forma.trim() || undefined
+                })
+            }
+        );
+
+        const alunosCarregados = await carregarAlunos();
+
+        if (!alunosCarregados) return;
+
+        atualizarPainel();
+
+        alert("Pagamento registrado com sucesso!");
+
+    } catch (erro) {
+        console.error("Erro ao registrar pagamento:", erro);
+        alert(erro.message || "Não foi possível registrar o pagamento.");
+    }
+}
+
+
+function mostrarPagamentos() {
     const lista = document.getElementById("listaPagamentos");
 
     lista.innerHTML = "";
@@ -539,9 +640,7 @@ function mostrarPagamentos() {
     hoje.setHours(0, 0, 0, 0);
 
     function calcularVencimento(data) {
-
         const [ano, mes, dia] = data.split("-").map(Number);
-
         const vencimento = new Date(ano, mes - 1, 1);
 
         vencimento.setMonth(vencimento.getMonth() + 1);
@@ -558,16 +657,13 @@ function mostrarPagamentos() {
     }
 
     function formatarData(data) {
-
         if (!data) return "Não informado";
 
         const [ano, mes, dia] = data.split("-");
-
         return `${dia}/${mes}/${ano}`;
     }
 
     usuarios.forEach(usuario => {
-
         const historico = usuario.historicoPagamentos || [];
 
         historico.forEach(pagamento => {
@@ -575,14 +671,13 @@ function mostrarPagamentos() {
         });
 
         const temDados =
-            usuario.mensalidade > 0 &&
+            Number(usuario.mensalidade) > 0 &&
             usuario.dataUltimoPagamento;
 
         let proximoVencimento = null;
         let situacao = "Não configurado";
 
         if (temDados) {
-
             receitaPrevista += Number(usuario.mensalidade);
 
             proximoVencimento = calcularVencimento(
@@ -602,15 +697,13 @@ function mostrarPagamentos() {
 
         const dados = [
             usuario.nome,
-            temDados
+            Number(usuario.mensalidade) > 0
                 ? Number(usuario.mensalidade).toLocaleString(
                     "pt-BR",
                     { style: "currency", currency: "BRL" }
                 )
                 : "Não informado",
-            temDados
-                ? formatarData(usuario.dataUltimoPagamento)
-                : "Não informado",
+            formatarData(usuario.dataUltimoPagamento),
             proximoVencimento
                 ? proximoVencimento.toLocaleDateString("pt-BR")
                 : "Não informado",
@@ -618,75 +711,30 @@ function mostrarPagamentos() {
         ];
 
         dados.forEach(texto => {
-
             const coluna = document.createElement("td");
-
             coluna.textContent = texto;
-
             linha.appendChild(coluna);
-
         });
 
         const colunaAcao = document.createElement("td");
 
-
-        if (temDados && situacao === "Atrasado") {
-
+        if (Number(usuario.mensalidade) > 0) {
             const botao = document.createElement("button");
 
-            botao.textContent = "Marcar como pago";
+            botao.textContent = "Registrar pagamento";
             botao.className = "botao-principal";
-            botao.style.backgroundColor = "#dc2626";
-            botao.style.color = "#ffffff";
 
-            botao.addEventListener("click", function () {
-
-                const agora = new Date();
-
-                const ano = agora.getFullYear();
-                const mes = String(agora.getMonth() + 1).padStart(2, "0");
-                const dia = String(agora.getDate()).padStart(2, "0");
-
-                const dataHoje = `${ano}-${mes}-${dia}`;
-
-                if (!usuario.historicoPagamentos) {
-                    usuario.historicoPagamentos = [];
-                }
-
-                usuario.historicoPagamentos.push({
-                    valor: Number(usuario.mensalidade),
-                    data: dataHoje
-                });
-
-                usuario.dataUltimoPagamento = dataHoje;
-
-                mostrarPagamentos();
-
-                alert("Pagamento registrado com sucesso!");
-
+            botao.addEventListener("click", () => {
+                registrarPagamento(usuario);
             });
 
             colunaAcao.appendChild(botao);
-
-        } else if (temDados && situacao === "Em dia") {
-
-            const pago = document.createElement("span");
-
-            pago.textContent = "Pago";
-            pago.style.color = "#2563eb";
-            pago.style.fontWeight = "600";
-
-            colunaAcao.appendChild(pago);
-
         } else {
-
             colunaAcao.textContent = "—";
-
         }
+
         linha.appendChild(colunaAcao);
-
         lista.appendChild(linha);
-
     });
 
     document.getElementById("totalRecebido").textContent =
@@ -702,12 +750,11 @@ function mostrarPagamentos() {
         );
 
     document.getElementById("clientesEmDia").textContent = emDia;
-
     document.getElementById("clientesAtrasados").textContent = atrasados;
 
     atualizarGraficoPagamentos(emDia, atrasados);
-
 }
+
 
 //=========================
 //Grafico de pagamento
