@@ -10,6 +10,7 @@ let usuarioEmEdicao = null;
 let treinoSelecionado = null;
 let exercicioEditandoId = null;
 let treinoEditandoId = null;
+let usuarioPagamentoAtual = null;
 
 // ==========================================
 // PADRONIZAÇÃO DE TEXTOS
@@ -526,94 +527,97 @@ function atualizarPainel() {
 
 
 
-async function registrarPagamento(usuario) {
-    const valorInformado = prompt(
-        `Valor recebido de ${usuario.nome}:`,
-        Number(usuario.mensalidade).toFixed(2).replace(".", ",")
-    );
 
-    if (valorInformado === null) return;
+function registrarPagamento(usuario) {
+    usuarioPagamentoAtual = usuario;
 
-    const textoValor = valorInformado.trim().replace(/\s/g, "");
-
-    const valorNormalizado = textoValor.includes(",")
-        ? textoValor.replace(/\./g, "").replace(",", ".")
-        : /^\d{1,3}(\.\d{3})+$/.test(textoValor)
-            ? textoValor.replace(/\./g, "")
-            : textoValor;
-
-    const valor = Number(valorNormalizado);
-
-    if (!Number.isFinite(valor) || valor <= 0 || valor > 100000) {
-        alert("Informe um valor válido.");
-        return;
-    }
-
+    const formulario = document.getElementById("formPagamento");
     const hoje = new Date();
+
     const dataHoje = [
         hoje.getFullYear(),
         String(hoje.getMonth() + 1).padStart(2, "0"),
         String(hoje.getDate()).padStart(2, "0")
     ].join("-");
 
-    const dataPadrao = dataHoje.split("-").reverse().join("/");
+    formulario.reset();
 
-    const dataInformada = prompt(
-        "Data do pagamento (DD/MM/AAAA):",
-        dataPadrao
+    document.getElementById("pagamentoAluno").value = usuario.nome;
+
+    document.getElementById("pagamentoValor").value =
+        Number(usuario.mensalidade).toFixed(2);
+
+    document.getElementById("pagamentoData").value = dataHoje;
+    document.getElementById("pagamentoData").max = dataHoje;
+
+    document.getElementById("modalPagamento").hidden = false;
+}
+
+
+
+document.getElementById("btnCancelarPagamento").addEventListener("click", function () {
+    document.getElementById("modalPagamento").hidden = true;
+    document.getElementById("formPagamento").reset();
+    usuarioPagamentoAtual = null;
+});
+
+
+document.getElementById("formPagamento").addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+
+    if (!usuarioPagamentoAtual) return;
+
+    const valor = Number(
+        document.getElementById("pagamentoValor").value
     );
-
-    if (dataInformada === null) return;
-
-    const partesData = dataInformada.trim().split("/");
-
-    if (partesData.length !== 3) {
-        alert("Informe a data no formato DD/MM/AAAA.");
-        return;
-    }
-
-    const [dia, mes, ano] = partesData;
 
     const dataPagamento =
-        `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
+        document.getElementById("pagamentoData").value;
 
-    const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(dataPagamento) &&
-        (() => {
-            const data = new Date(`${dataPagamento}T12:00:00`);
-            return (
-                data.getFullYear() === Number(ano) &&
-                data.getMonth() + 1 === Number(mes) &&
-                data.getDate() === Number(dia)
-            );
-        })();
+    const forma =
+        document.getElementById("pagamentoForma").value;
 
-    if (!dataValida) {
-        alert("Informe uma data válida.");
+    if (!Number.isFinite(valor) || valor <= 0 || valor > 100000) {
+        alert("Informe um valor válido.");
         return;
     }
 
-    const forma = prompt(
-        "Forma de pagamento:\nPIX, Dinheiro, Cartão ou outra forma."
-    );
+    if (!dataPagamento || dataPagamento > [
+        new Date().getFullYear(),
+        String(new Date().getMonth() + 1).padStart(2, "0"),
+        String(new Date().getDate()).padStart(2, "0")
+    ].join("-")) {
+        alert("Informe uma data válida, que não seja futura.");
+        return;
+    }
 
-    if (forma === null) return;
+    const botao = document.getElementById("btnConfirmarPagamento");
+
+    botao.disabled = true;
 
     try {
         await requisicaoAdmin(
-            `/alunos/${usuario.id}/pagamentos`,
+            `/alunos/${usuarioPagamentoAtual.id}/pagamentos`,
             {
                 method: "POST",
                 body: JSON.stringify({
                     valor,
                     dataPagamento,
-                    forma: forma.trim() || undefined
+                    forma
                 })
             }
         );
 
+        document.getElementById("modalPagamento").hidden = true;
+        document.getElementById("formPagamento").reset();
+        usuarioPagamentoAtual = null;
+
         const alunosCarregados = await carregarAlunos();
 
-        if (!alunosCarregados) return;
+        if (!alunosCarregados) {
+            alert("Pagamento registrado, mas não foi possível atualizar a lista. Recarregue a página.");
+            return;
+        }
 
         atualizarPainel();
 
@@ -622,8 +626,12 @@ async function registrarPagamento(usuario) {
     } catch (erro) {
         console.error("Erro ao registrar pagamento:", erro);
         alert(erro.message || "Não foi possível registrar o pagamento.");
+
+    } finally {
+        botao.disabled = false;
     }
-}
+});
+
 
 
 function mostrarPagamentos() {
@@ -685,10 +693,10 @@ function mostrarPagamentos() {
             );
 
             if (proximoVencimento <= hoje) {
-                situacao = "Atrasado";
+                situacao = "Vencido";
                 atrasados++;
             } else {
-                situacao = "Em dia";
+                situacao = "Pago";
                 emDia++;
             }
         }
@@ -710,15 +718,27 @@ function mostrarPagamentos() {
             situacao
         ];
 
-        dados.forEach(texto => {
+        dados.forEach((texto, indice) => {
             const coluna = document.createElement("td");
             coluna.textContent = texto;
+
+            if (indice === 4) {
+                if (situacao === "Pago") {
+                    coluna.style.color = "#2563eb";
+                    coluna.style.fontWeight = "bold";
+                } else if (situacao === "Vencido") {
+                    coluna.style.color = "#dc2626";
+                    coluna.style.fontWeight = "bold";
+                }
+            }
+
             linha.appendChild(coluna);
         });
 
+
         const colunaAcao = document.createElement("td");
 
-        if (Number(usuario.mensalidade) > 0) {
+        if (Number(usuario.mensalidade) > 0 && situacao !== "Pago") {
             const botao = document.createElement("button");
 
             botao.textContent = "Registrar pagamento";
@@ -729,6 +749,12 @@ function mostrarPagamentos() {
             });
 
             colunaAcao.appendChild(botao);
+
+        } else if (situacao === "Pago") {
+            colunaAcao.textContent = "Pago";
+            colunaAcao.style.color = "#2563eb";
+            colunaAcao.style.fontWeight = "bold";
+
         } else {
             colunaAcao.textContent = "—";
         }
@@ -790,12 +816,12 @@ function atualizarGraficoPagamentos(emDia, atrasados) {
 
                 <div class="item-legenda">
                     <span class="cor-legenda" style="background:#2563eb"></span>
-                    Em dia: ${emDia} (${percentualEmDia.toFixed(1)}%)
+                    Pagos: ${emDia} (${percentualEmDia.toFixed(1)}%)
                 </div>
 
                 <div class="item-legenda">
                     <span class="cor-legenda" style="background:#dc2626"></span>
-                    Atrasados: ${atrasados} (${percentualAtrasados.toFixed(1)}%)
+                    Vencidos: ${atrasados} (${percentualAtrasados.toFixed(1)}%)
                 </div>
 
                 <strong>Total de clientes: ${total}</strong>

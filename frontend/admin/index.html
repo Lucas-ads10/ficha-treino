@@ -233,12 +233,12 @@
                     </div>
 
                     <div class="indicador">
-                        <span>Clientes em dia</span>
+                        <span>Clientes pagos</span>
                         <h2 id="clientesEmDia">0</h2>
                     </div>
 
                     <div class="indicador">
-                        <span>Clientes atrasados</span>
+                        <span>Clientes vencidos</span>
                         <h2 id="clientesAtrasados">0</h2>
                     </div>
 
@@ -575,6 +575,61 @@
                 </div>
 
             </div>
+
+
+            <!-- FORMULÁRIO DE PAGAMENTO -->
+            <div id="modalPagamento" class="modal" hidden>
+
+                <div class="modal-conteudo">
+
+                    <h2>Registrar pagamento</h2>
+
+                    <form id="formPagamento">
+
+                        <div class="campo-formulario">
+                            <label for="pagamentoAluno">Aluno</label>
+                            <input type="text" id="pagamentoAluno" readonly>
+                        </div>
+
+                        <div class="campo-formulario">
+                            <label for="pagamentoValor">Valor recebido (R$)</label>
+                            <input type="number" id="pagamentoValor" min="0.01" max="100000" step="0.01" required>
+                        </div>
+
+                        <div class="campo-formulario">
+                            <label for="pagamentoData">Data do pagamento</label>
+                            <input type="date" id="pagamentoData" required>
+                        </div>
+
+                        <div class="campo-formulario">
+                            <label for="pagamentoForma">Forma de pagamento</label>
+                            <select id="pagamentoForma" required>
+                                <option value="">Selecione</option>
+                                <option value="PIX">PIX</option>
+                                <option value="Dinheiro">Dinheiro</option>
+                                <option value="Cartão">Cartão</option>
+                                <option value="Outra">Outra</option>
+                            </select>
+                        </div>
+
+                        <div class="botoes-formulario">
+
+                            <button type="button" id="btnCancelarPagamento">
+                                Cancelar
+                            </button>
+
+                            <button type="submit" id="btnConfirmarPagamento" class="botao-principal">
+                                Confirmar pagamento
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                </div>
+
+            </div>
+
 
         </main>
 
