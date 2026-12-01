@@ -1794,20 +1794,47 @@ document.getElementById("btnEditarUsuario").addEventListener(
 
 document.getElementById("btnBloquearUsuario").addEventListener(
     "click",
-    function () {
-
+    async function () {
         if (!usuarioSelecionado) return;
 
-        if (usuarioSelecionado.status === "Bloqueado") {
-            usuarioSelecionado.status = "Ativo";
-        } else {
-            usuarioSelecionado.status = "Bloqueado";
+        const idUsuario = usuarioSelecionado.id;
+        const estaBloqueado = usuarioSelecionado.status === "Bloqueado";
+
+        const acao = estaBloqueado ? "desbloquear" : "bloquear";
+
+        const confirmar = confirm(
+            `Tem certeza que deseja ${acao} ${usuarioSelecionado.nome}?`
+        );
+
+        if (!confirmar) return;
+
+        try {
+            const endpoint = estaBloqueado
+                ? `/alunos/${idUsuario}/desbloquear`
+                : `/alunos/${idUsuario}/bloquear`;
+
+            await requisicaoAdmin(endpoint, {
+                method: "POST"
+            });
+
+            const carregou = await carregarAlunos();
+
+            if (!carregou) return;
+
+            atualizarPainel();
+
+            visualizarUsuario(idUsuario);
+
+            alert(
+                estaBloqueado
+                    ? "Usuário desbloqueado com sucesso!"
+                    : "Usuário bloqueado com sucesso!"
+            );
+
+        } catch (erro) {
+            console.error("Erro ao alterar bloqueio:", erro);
+            alert(erro.message || "Não foi possível alterar o bloqueio.");
         }
-
-        atualizarPainel();
-
-        visualizarUsuario(usuarioSelecionado.id);
-
     }
 );
 
@@ -1817,33 +1844,40 @@ document.getElementById("btnBloquearUsuario").addEventListener(
 
 document.getElementById("btnExcluirUsuario").addEventListener(
     "click",
-    function () {
-
+    async function () {
         if (!usuarioSelecionado) return;
 
+        const idUsuario = usuarioSelecionado.id;
+        const nomeUsuario = usuarioSelecionado.nome;
+
         const confirmar = confirm(
-            `Tem certeza que deseja excluir ${usuarioSelecionado.nome}?`
+            `Tem certeza que deseja excluir ${nomeUsuario}?\n\n` +
+            "O acesso será encerrado e o cadastro deixará de aparecer " +
+            "na lista. O histórico de pagamentos, fichas e treinos será preservado."
         );
 
         if (!confirmar) return;
 
-        const idUsuario = usuarioSelecionado.id;
+        try {
+            await requisicaoAdmin(`/alunos/${idUsuario}`, {
+                method: "DELETE"
+            });
 
-        const indiceUsuario = usuarios.findIndex(
-            usuario => usuario.id === idUsuario
-        );
+            usuarioSelecionado = null;
 
-        if (indiceUsuario !== -1) {
-            usuarios.splice(indiceUsuario, 1);
+            const carregou = await carregarAlunos();
+
+            if (!carregou) return;
+
+            atualizarPainel();
+
+            navegar("usuarios");
+
+            alert("Usuário excluído com sucesso!");
+
+        } catch (erro) {
+            console.error("Erro ao excluir usuário:", erro);
+            alert(erro.message || "Não foi possível excluir o usuário.");
         }
-
-        usuarioSelecionado = null;
-
-        atualizarPainel();
-
-        navegar("usuarios");
-
-        alert("Usuário excluído com sucesso!");
-
     }
 );
