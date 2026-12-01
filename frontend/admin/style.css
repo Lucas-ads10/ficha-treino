@@ -981,3 +981,29 @@ td {
     background: #94a3b8;
 }
 
+.acoes-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.botao-sair-admin {
+    padding: 11px 18px;
+    color: #fff;
+    background: #a83232;
+    border: 1px solid #c44545;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.botao-sair-admin:hover {
+    background: #c44545;
+}
+
+.botao-sair-admin:focus-visible {
+    outline: 2px solid #d49a32;
+    outline-offset: 4px;
+}

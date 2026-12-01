@@ -1881,3 +1881,28 @@ document.getElementById("btnExcluirUsuario").addEventListener(
         }
     }
 );
+
+// SAIR DA CONTA
+const botaoSairAdmin = document.getElementById("btnSairAdmin");
+
+botaoSairAdmin.addEventListener("click", async function () {
+    if (!confirm("Deseja realmente sair da sua conta?")) {
+        return;
+    }
+
+    botaoSairAdmin.disabled = true;
+    botaoSairAdmin.textContent = "Saindo...";
+
+    try {
+        await requisicaoAdmin("/auth/logout", {
+            method: "POST"
+        });
+
+        window.location.replace("../login/");
+
+    } catch (erro) {
+        alert(erro.message);
+        botaoSairAdmin.disabled = false;
+        botaoSairAdmin.textContent = "Sair";
+    }
+});
